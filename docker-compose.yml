@@ -1,0 +1,89 @@
+services:
+  api:
+    build: .
+    container_name: telegram-store-api
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://store:${POSTGRES_PASSWORD:-store_dev_password}@postgres:5432/store
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  bot:
+    build: .
+    container_name: telegram-store-bot
+    command: ["python", "-m", "app.bot"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://store:${POSTGRES_PASSWORD:-store_dev_password}@postgres:5432/store
+      REDIS_URL: redis://redis:6379/0
+    volumes:
+      - payment_spool:/app/data
+    depends_on:
+      api:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    profiles:
+      - bot
+    restart: unless-stopped
+
+  worker:
+    build: .
+    container_name: telegram-store-worker
+    command: ["python", "-m", "app.worker"]
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://store:${POSTGRES_PASSWORD:-store_dev_password}@postgres:5432/store
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: telegram-store-postgres
+    environment:
+      POSTGRES_DB: store
+      POSTGRES_USER: store
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-store_dev_password}
+    # Host access is limited to loopback for local development and the Windows test runner.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d store"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: telegram-store-redis
+    # Host access is limited to loopback; containers use the internal redis:6379 address.
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  payment_spool:

@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local test output
+test-logs/
+
+# Local payment event spool fallback
+data/payment-spool.jsonl*
+
+# Build artifacts
+build/
+dist/
+
+# Admin web
+admin-web/node_modules/
+admin-web/dist/
+admin-web/.env
+admin-web/.env.local
